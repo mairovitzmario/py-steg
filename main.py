@@ -1,5 +1,6 @@
 import sys
 from utils import conversions
+import zlib
 
 def get_data_png(img):
     PNG_HEADER = b'\x89PNG\x0d\x0a\x1a\x0a'
@@ -33,28 +34,29 @@ def parse_chunk(png_data):
 
         _crc = png_data[:4]
         png_data = png_data[4:]
+ 
 
-        prefix = _chunk_length +  _type
-        suffix = _crc
-
-        yield chunk_data, prefix, suffix
+        yield chunk_data, _chunk_length, _type
     
 def hide_message_png(png_data, msg):
     altered_png_data = b''
     msg_bits = conversions.str_to_bits(msg)
     msg_bits = conversions.int_to_bits(len(msg_bits)) + msg_bits
     msg_ix = 0
-    for chunk_data, prefix, suffix in parse_chunk(png_data):
-        altered_png_data += prefix
+    for chunk_data, _chunk_length, _type in parse_chunk(png_data):
+        altered_png_data += (_chunk_length + _type)
+        new_chunk_data = b''
         for b in chunk_data:
             if msg_ix < len(msg_bits):
                 new_b: int = (b & ~1) | msg_bits[msg_ix]
-                altered_png_data+= new_b.to_bytes()
+                new_chunk_data+= new_b.to_bytes()
                 msg_ix+=1
             else:
-                altered_png_data += b.to_bytes()
+                new_chunk_data += b.to_bytes()
 
-        altered_png_data += suffix
+        altered_png_data += new_chunk_data
+        new_crc = zlib.crc32(_type + new_chunk_data) & 0xFFFFFFFF
+        altered_png_data += new_crc.to_bytes(4)
     return altered_png_data
 
 
