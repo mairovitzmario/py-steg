@@ -1,0 +1,6 @@
+.venv
+files/*
+*png
+__pycache__
+
+!.gitkeep
