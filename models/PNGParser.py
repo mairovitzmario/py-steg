@@ -2,11 +2,19 @@ import zlib
 from typing import Iterator
 
 class PNGParser:
+    __BPP_MAP = {
+    0: 1, # Grayscale
+    2: 3, # RGB
+    3: 1, # Palette/Indexed
+    4: 2, # Grayscale + Alpha
+    6: 4  # RGBA
+    }
+
     def __init__(self, image_url):
         self.header, self.content = self.read_image(image_url)
         self.ihdr, self.data_chunks, self.iend = self.get_chunks()
         self.width = int.from_bytes(self.ihdr[2][:4])
-        self.color_type = int.from_bytes(self.ihdr[2][9:10])
+        self.bpp = self.__BPP_MAP[int.from_bytes(self.ihdr[2][9:10])] # get color type and map it to bpp
 
 
     def read_image(self, image_url: str) -> tuple[bytes, bytes]:
@@ -66,18 +74,66 @@ class PNGParser:
 
     
     def decompress(self) -> bytes:
+
+        def paeth_predictor(a, b, c):
+            p = a + b - c
+            pa = abs(p - a)
+            pb = abs(p - b)
+            pc = abs(p - c)
+            if pa <= pb and pa <= pc:
+                return a
+            elif pb <= pc:
+                return b
+            else:
+                return c
+
+        def unfilter(bit_map):
+            new_bit_map = []
+
+            for i in range(len(bit_map)):
+                filter_type = bit_map[i][0]
+                row = bit_map[i][1:]  
+                new_row = bytearray()
+
+                for j in range(len(row)):
+                    a = new_row[j - self.bpp] if j >= self.bpp else 0
+                    b = new_bit_map[i - 1][j] if i > 0 else 0
+                    c = new_bit_map[i - 1][j - self.bpp] if (i > 0 and j >= self.bpp) else 0
+
+                    x = row[j]
+
+                    if filter_type == 0:     
+                        new_row.append(x)
+                    elif filter_type == 1:  
+                        new_row.append((x + a) % 256)
+                    elif filter_type == 2:  
+                        new_row.append((x + b) % 256)
+                    elif filter_type == 3:  
+                        new_row.append((x + (a + b) // 2) % 256)
+                    elif filter_type == 4:  
+                        new_row.append((x + paeth_predictor(a, b, c)) % 256)
+
+                new_bit_map.append(bytes(new_row))
+
+            return new_bit_map
         
-        def unfilter():
-            pass
+
         
         # first get all IDATs and add them together
         idat_chunks_list = [chunk[2] for chunk in self.data_chunks if chunk[1] == b'IDAT']
         idat_chunks_blob = b''.join(idat_chunks_list)
         
+        # decompress
         decompressed_idat_blob = zlib.decompress(idat_chunks_blob)
-         
-    
+        
+        # now turn it into matrix
+        # row_len = 1<=filter byte> + width*bpp 
+        row_len = self.width * self.bpp + 1
+        bit_map = [decompressed_idat_blob[i:i+row_len] for i in range(0, len(decompressed_idat_blob), row_len)]
+        
+        bit_map = unfilter(bit_map)
 
+        return bit_map
 
     def compress(self, decompressed_idat_chunks) -> bytes: 
         pass
