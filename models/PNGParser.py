@@ -72,6 +72,8 @@ class PNGParser:
 
         return ihdr, data_chunks, iend
 
+    def __flatten_chunk(self, chunk):
+        return b''.join(chunk)
     
     def decompress(self) -> bytes:
 
@@ -117,11 +119,9 @@ class PNGParser:
 
             return new_bit_map
         
-
-        
         # first get all IDATs and add them together
         idat_chunks_list = [chunk[2] for chunk in self.data_chunks if chunk[1] == b'IDAT']
-        idat_chunks_blob = b''.join(idat_chunks_list)
+        idat_chunks_blob = self.__flatten_chunk(idat_chunks_list)
         
         # decompress
         decompressed_idat_blob = zlib.decompress(idat_chunks_blob)
@@ -135,5 +135,22 @@ class PNGParser:
 
         return bit_map
 
-    def compress(self, decompressed_idat_chunks) -> bytes: 
-        pass
+    def compress(self, decompressed_bit_map) -> bytes: 
+        # Add filter type 0 each row
+        decompressed_bit_map = [b'\x00' + row for row in decompressed_bit_map]
+
+        # put everythink in one big IDAT chunk
+        blob = self.__flatten_chunk(decompressed_bit_map)
+        compressed_blob = zlib.compress(blob)
+
+        length_b = len(compressed_blob).to_bytes(4)
+        type_b = b'IDAT'
+        crc_b = zlib.crc32(type_b+compressed_blob).to_bytes(4)
+
+        idat_chunk = length_b + type_b + compressed_blob + crc_b
+
+        filtered_chunks = [chunk for chunk in self.data_chunks if chunk[1] != b'IDAT']
+        filtered_chunks = self.__flatten_chunk(filtered_chunks)
+        new_png = self.header + self.__flatten_chunk(self.ihdr) + filtered_chunks + idat_chunk + self.__flatten_chunk(self.iend)
+
+        return new_png
