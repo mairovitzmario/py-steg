@@ -43,7 +43,7 @@ def bits_to_int(bits_arr: list[bool]) -> int:
 
 if __name__ == '__main__':
     print('STR-BITS')
-    test_cases = ['abcd', 'mario e smecher', '123 eu sunt \n un-- ,.,.,. smecher \n da']
+    test_cases = ['abcd', 'mario e smecher', '123 eu sunt \n un-- ,.,.,.  \n da']
     for case in test_cases:
         print(case, (case == bits_to_str(str_to_bits(case))))
         print()
