@@ -28,7 +28,7 @@ class PNGParser:
             with open(image_url, 'rb') as f:
                 data = f.read()
                 data_header = data[:8]
-                
+
                 if data_header != PNG_HEADER:
                     raise ValueError()
 
@@ -137,7 +137,7 @@ class PNGParser:
         # first get all IDATs and add them together
         idat_chunks_list = [chunk[2] for chunk in self.data_chunks if chunk[1] == b'IDAT']
         idat_chunks_blob = self.__flatten_chunk(idat_chunks_list)
-        
+
         # decompress
         decompressed_idat_blob = zlib.decompress(idat_chunks_blob)
         
@@ -153,8 +153,8 @@ class PNGParser:
         returns: new full image
         """
         # Add filter type 0 each row
-        decompressed_bit_map = [b'\x00' + row for row in decompressed_bit_map]
-
+        decompressed_bit_map = [b'\x00' + row for row in decompressed_bit_map]            
+                
         # put everythink in one big IDAT chunk
         blob = self.__flatten_chunk(decompressed_bit_map)
         compressed_blob = zlib.compress(blob)
@@ -166,7 +166,10 @@ class PNGParser:
         idat_chunk = length_b + type_b + compressed_blob + crc_b
 
         filtered_chunks = [chunk for chunk in self.data_chunks if chunk[1] != b'IDAT']
-        filtered_chunks = self.__flatten_chunk(filtered_chunks)
-        new_png = self.header + self.__flatten_chunk(self.ihdr) + filtered_chunks + idat_chunk + self.__flatten_chunk(self.iend)
+        flattened_filtered_chunks = b''
+        for c in filtered_chunks:
+            flattened_filtered_chunks+=self.__flatten_chunk(c)
+        
+        new_png = self.header + self.__flatten_chunk(self.ihdr) + flattened_filtered_chunks + idat_chunk + self.__flatten_chunk(self.iend)
 
         return new_png
