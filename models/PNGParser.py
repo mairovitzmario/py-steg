@@ -80,14 +80,9 @@ class PNGParser:
     
     def unflatten_bitmap(self, flattened_bitmap: bytes | bytearray, with_filter_byte: bool = 0):
         # row_len = 1<=filter byte> + width*bpp 
-        print('unflattened')
-        print(len(flattened_bitmap))
-        print(flattened_bitmap[0:1])
         row_len = self.width * self.bpp + with_filter_byte
         
         bitmap = [flattened_bitmap[i:i+row_len] for i in range(0, len(flattened_bitmap), row_len)]
-        print(len(bitmap[0]))
-        print(len(bitmap))
         return bitmap
         
 
