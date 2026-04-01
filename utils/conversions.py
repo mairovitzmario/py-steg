@@ -21,7 +21,7 @@ def bits_to_str(bits_arr: list[bool]) -> str:
         txt += chr(ch_int)
     return txt
 
-def int_to_bits(x: int, byte_count=2) -> list[bool]:
+def int_to_bits(x: int, byte_count) -> list[bool]:
     bits_arr = []
     while x > 0:
         bits_arr.append(x%2)

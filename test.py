@@ -9,9 +9,13 @@ from models.Steganography import Steganography
 #     f.write(result)
 
 
-steg = Steganography('files/image.png', 'ggg')
+steg = Steganography('files/image.png', 'acesta este un test')
 
 rez = steg.hide()
 
 with open('files/rez.png', 'wb') as f:
     f.write(rez)
+
+steg2 = Steganography('files/rez.png')
+rez = steg2.show()
+print(rez)
