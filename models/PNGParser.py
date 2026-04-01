@@ -28,7 +28,7 @@ class PNGParser:
             with open(image_url, 'rb') as f:
                 data = f.read()
                 data_header = data[:8]
-
+                
                 if data_header != PNG_HEADER:
                     raise ValueError()
 
