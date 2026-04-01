@@ -75,7 +75,21 @@ class PNGParser:
     def __flatten_chunk(self, chunk):
         return b''.join(chunk)
     
+    def flatten_bitmap(self, bitmap):
+        return bytearray(self.__flatten_chunk(bitmap))
+    
+    def unflatten_bitmap(self, flattened_bitmap):
+        # row_len = 1<=filter byte> + width*bpp 
+        row_len = self.width * self.bpp + 1
+        bitmap = [flattened_bitmap[i:i+row_len] for i in range(0, len(flattened_bitmap), row_len)]
+        return bitmap
+        
+
     def decompress(self) -> bytes:
+        """
+        Decompresses image given in constructor and returns the pixel bitmap
+        Returns: IDAT chunks bitmap of ONLY pixels
+        """
 
         def paeth_predictor(a, b, c):
             p = a + b - c
@@ -89,18 +103,18 @@ class PNGParser:
             else:
                 return c
 
-        def unfilter(bit_map):
-            new_bit_map = []
+        def unfilter(bitmap):
+            new_bitmap = []
 
-            for i in range(len(bit_map)):
-                filter_type = bit_map[i][0]
-                row = bit_map[i][1:]  
+            for i in range(len(bitmap)):
+                filter_type = bitmap[i][0]
+                row = bitmap[i][1:]  
                 new_row = bytearray()
 
                 for j in range(len(row)):
                     a = new_row[j - self.bpp] if j >= self.bpp else 0
-                    b = new_bit_map[i - 1][j] if i > 0 else 0
-                    c = new_bit_map[i - 1][j - self.bpp] if (i > 0 and j >= self.bpp) else 0
+                    b = new_bitmap[i - 1][j] if i > 0 else 0
+                    c = new_bitmap[i - 1][j - self.bpp] if (i > 0 and j >= self.bpp) else 0
 
                     x = row[j]
 
@@ -115,9 +129,9 @@ class PNGParser:
                     elif filter_type == 4:  
                         new_row.append((x + paeth_predictor(a, b, c)) % 256)
 
-                new_bit_map.append(bytes(new_row))
+                new_bitmap.append(bytes(new_row))
 
-            return new_bit_map
+            return new_bitmap
         
         # first get all IDATs and add them together
         idat_chunks_list = [chunk[2] for chunk in self.data_chunks if chunk[1] == b'IDAT']
@@ -127,15 +141,16 @@ class PNGParser:
         decompressed_idat_blob = zlib.decompress(idat_chunks_blob)
         
         # now turn it into matrix
-        # row_len = 1<=filter byte> + width*bpp 
-        row_len = self.width * self.bpp + 1
-        bit_map = [decompressed_idat_blob[i:i+row_len] for i in range(0, len(decompressed_idat_blob), row_len)]
-        
-        bit_map = unfilter(bit_map)
+        bitmap = self.unflatten_bitmap(decompressed_idat_blob)
+        bitmap = unfilter(bitmap)
 
-        return bit_map
+        return bitmap
 
     def compress(self, decompressed_bit_map) -> bytes: 
+        """
+        Uses a given pixel bitmap and the constructor's image headers and other chunks != IDAT
+        returns: new full image
+        """
         # Add filter type 0 each row
         decompressed_bit_map = [b'\x00' + row for row in decompressed_bit_map]
 
