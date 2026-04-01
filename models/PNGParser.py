@@ -78,10 +78,16 @@ class PNGParser:
     def flatten_bitmap(self, bitmap):
         return bytearray(self.__flatten_chunk(bitmap))
     
-    def unflatten_bitmap(self, flattened_bitmap):
+    def unflatten_bitmap(self, flattened_bitmap: bytes | bytearray, with_filter_byte: bool = 0):
         # row_len = 1<=filter byte> + width*bpp 
-        row_len = self.width * self.bpp + 1
+        print('unflattened')
+        print(len(flattened_bitmap))
+        print(flattened_bitmap[0:1])
+        row_len = self.width * self.bpp + with_filter_byte
+        
         bitmap = [flattened_bitmap[i:i+row_len] for i in range(0, len(flattened_bitmap), row_len)]
+        print(len(bitmap[0]))
+        print(len(bitmap))
         return bitmap
         
 
@@ -141,7 +147,7 @@ class PNGParser:
         decompressed_idat_blob = zlib.decompress(idat_chunks_blob)
         
         # now turn it into matrix
-        bitmap = self.unflatten_bitmap(decompressed_idat_blob)
+        bitmap = self.unflatten_bitmap(decompressed_idat_blob, with_filter_byte=1)
         bitmap = unfilter(bitmap)
 
         return bitmap
