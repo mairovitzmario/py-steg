@@ -5,6 +5,7 @@ if (sys.argv[1] not in ['hide', 'show']) or (sys.argv[1] == 'hide' and len(sys.a
     print(f'Usage:')
     print(f'{sys.argv[0]} hide [host_image] [message_to_hide]')
     print(f'{sys.argv[0]} show [host_image]')
+    sys.exit(1)
 
 choice = sys.argv[1]
 host_image_url = sys.argv[2]
@@ -16,7 +17,9 @@ except IndexError:
 steg = Steganography(host_image_url, message)
 
 if choice == 'hide':
-    steg.hide()
+    img = steg.hide()
+    with open('hidden.png', 'wb') as f:
+        f.write(img)
 else:
-    steg.show()
-
+    msg = steg.show()
+    print(msg)
