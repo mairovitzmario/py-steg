@@ -1,6 +1,6 @@
 .venv
 files/*
-*png
+*.png
 __pycache__
 
 !.gitkeep
